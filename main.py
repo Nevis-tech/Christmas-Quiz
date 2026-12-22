@@ -17,7 +17,11 @@ from database import (
     add_personal_question_columns,
     create_payouts_table,
     get_all_payouts,
-    mark_payout_paid
+    mark_payout_paid,
+    create_tables,
+    create_questions_table,
+    create_entries_table,
+    create_payments_table,
 )
 
 
@@ -30,6 +34,17 @@ st.set_page_config(
 
 
 # DATABASE INITIALIZATION
+#add_timer_column()
+#add_personal_question_columns()
+#create_payouts_table()
+
+# Initialize database tables
+create_tables()
+create_questions_table()
+create_entries_table()
+create_payments_table()
+
+# Apply database updates
 add_timer_column()
 add_personal_question_columns()
 create_payouts_table()

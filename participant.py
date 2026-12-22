@@ -178,54 +178,6 @@ if "entry_id" in st.session_state:
 
 
 
-# Check payment and question status
-
-#if "entry_id" in st.session_state:
-#
-#   st.divider()
-#    st.subheader("🎄 Your Challenge Status")
-#
-#    entry_status = get_entry_status(
-#        st.session_state["entry_id"]
-#    )
-#
-#    if entry_status is None:
-#        st.error("We could not find your challenge entry.")
-#
-#    else:
-#        payment_status, personal_question, answer, result = entry_status
-#
-#        if payment_status == "Pending":
-#            st.warning(
-#                "Your payment is awaiting verification. "
-#                "Please wait while the administrator checks it."
-#            )
-#
-#       elif payment_status == "Rejected":
- #           st.error(
- #               "Your payment was not verified. "
-#                "Please contact the administrator."
-#            )
-#
-#        elif payment_status == "Verified":
-#
-#            if not personal_question:
-#               st.info(
-#                   "Your personal question is being prepared. "
-#                    "Please check again shortly."
-#                )
-#
-#            elif answer is None and result is None:
-#                st.success("Your payment is verified.")
-#                st.info(
-#                    "Your personal question is ready!"
-#                )
-#
-#            else:
-#                st.info("Your challenge has already been completed.")
-#                st.write("Result:", result)
-
-
 # Live participant challenge screen
 
 @st.fragment(run_every="1s")
@@ -265,75 +217,6 @@ def challenge_screen():
         st.success("Your payment has been verified!")
         st.info("Your personal question is being prepared.")
         return
-
-    # Display completed result
-#    if result is not None:
-#        st.success("Your challenge has ended!")
-#        st.write("Your answer:", answer if answer else "No answer submitted.")
-#
-#        if result == "Won":
-#            st.success("🎉 Congratulations! You won!")
-#        elif result == "Lost":
-#            st.error("Your answer was incorrect.")
-#        elif result == "Timed Out":
-#            st.error("Your time expired!")
-#
-#        st.write("Result:", result)
-#        return
-
-
-    # Display completed result
-#    if result is not None:
-#
-#        st.success("🎄 Your challenge has ended!")
-#
-#        st.subheader("Your Question")
-#        st.write(personal_question)
-#
-#        st.write("**Your answer:**", answer if answer else "No answer submitted.")
-#
-#        st.write("**Difficulty:**", difficulty)
-#        st.write("**Your stake:**", f"{stake:,} FCFA")
-#
-#        multiplier = 1.5 if difficulty == "Easy" else 2
-#
-#        if result == "Won":
-#            total_payout = int(stake * multiplier)
-#            net_winnings = total_payout - stake
-#
-#            st.success("🎉 Congratulations! You won!")
-#
-#            st.metric(
-#                "Total potential payout",
-#                f"{total_payout:,} FCFA"
-#            )
-#
-#            st.write(
-#                f"**Net winnings:** {net_winnings:,} FCFA"
-#            )
-#
-#            st.info("Your payout will be handled by the administrator.")
-#
-#        elif result == "Lost":
-#            st.error("Sorry! Your answer was incorrect.")
-#            st.write(f"**Amount lost:** {stake:,} FCFA")
-#
-#        elif result == "Timed Out":
-#            st.error("Your time expired!")
-#            st.write(f"**Amount lost:** {stake:,} FCFA")
-#
-#        st.write("**Final result:**", result)
-#
-#        return
-#
- #       st.divider()
-#
-#        if st.button("🔄 Play Again", use_container_width=True):
-#
-#            st.session_state.pop("entry_id", None)
-#            st.session_state.pop("payment_id", None)
-#
-#            st.rerun()
 
 
     # Display completed result

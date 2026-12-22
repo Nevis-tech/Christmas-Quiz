@@ -18,6 +18,40 @@ st.set_page_config(
     layout="wide"
 )
 
+
+# Admin Login Protection
+
+if "admin_authenticated" not in st.session_state:
+    st.session_state.admin_authenticated = False
+
+if not st.session_state.admin_authenticated:
+
+    st.title("🔐 Admin Login")
+    st.write("Please enter your administrator password.")
+
+    entered_password = st.text_input(
+        "Admin Password",
+        type="password"
+    )
+
+    if st.button("Login"):
+
+        if entered_password == st.secrets["passwords"]["admin_password"]:
+            st.session_state.admin_authenticated = True
+            st.success("Login successful!")
+            st.rerun()
+
+        else:
+            st.error("Incorrect password. Try again.")
+
+    st.stop()
+
+# Admin Logout
+
+if st.button("🔒 Logout"):
+    st.session_state.admin_authenticated = False
+    st.rerun()
+
 #upgrade dataset
 add_personal_question_columns()
 create_payouts_table()

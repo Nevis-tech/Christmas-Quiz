@@ -246,42 +246,7 @@ def add_timer_column():
 
     connection.commit()
     connection.close()
-
-    # Start the answer timer
-#def start_timer(entry_id):
-#
-#    connection = connect_db()
-#    cursor = connection.cursor()
-#
-#    cursor.execute("""
-#        SELECT difficulty, payment_status, question_id, started_at
-#        FROM entries
-#        WHERE id = ?
-#    """, (entry_id,))
-#
-#    entry = cursor.fetchone()
-#
-#    if entry is None:
-#        connection.close()
-#        return False
-#
-#    difficulty, payment_status, question_id, started_at = entry
-#
-#    if payment_status != "Verified" or question_id is None or started_at is not None:
-#        connection.close()
-#        return False
-#
-#    cursor.execute("""
-#        UPDATE entries
-#        SET started_at = ?
-#        WHERE id = ?
-#    """, (time.time(), entry_id))
-#
- #   connection.commit()
-#   connection.close()
-#
-#    return True"""
-
+    
 
 # Start the answer timer
 def start_timer(entry_id):
@@ -320,35 +285,6 @@ def start_timer(entry_id):
 
     return success
 
-
-# Calculate remaining answer time
-#def get_remaining_time(entry_id):
-#
-#    connection = connect_db()
-#    cursor = connection.cursor()
-#
-#    cursor.execute("""
-#        SELECT difficulty, started_at
-#        FROM entries
-#        WHERE id = ?
-#    """, (entry_id,))
-#
-#    entry = cursor.fetchone()
-#    connection.close()
-#
-#    if entry is None or entry[1] is None:
-#        return None
-#
-#    difficulty, started_at = entry
-#
-#   duration = 15 if difficulty == "Easy" else 10
-#
-#    remaining = duration - (time.time() - started_at)
-#
-#    return max(0, int(remaining))
-
-
-
 # Calculate remaining answer time
 def get_remaining_time(entry_id):
 
@@ -377,149 +313,6 @@ def get_remaining_time(entry_id):
     remaining = duration - (time.time() - started_at)
 
     return max(0, int(remaining + 0.999999))
-
-
-# Submit and check a participant's answer
-#def submit_answer(entry_id, user_answer):
-#
-#    connection = connect_db()
-#    cursor = connection.cursor()
-#
-#    cursor.execute("""
-#        SELECT
-#            entries.difficulty,
-#            entries.started_at,
-#            entries.payment_status,
-#            entries.answer,
-#            questions.correct_answer
-#        FROM entries
- #       JOIN questions
- #       ON entries.question_id = questions.id
-#        WHERE entries.id = ?
-#    """, (entry_id,))
-#
-#   entry = cursor.fetchone()
-#
-#    if entry is None:
-#        connection.close()
-#        return "Invalid entry"
-#
-#    difficulty, started_at, payment_status, old_answer, correct_answer = entry
-#
-#    if payment_status != "Verified" or started_at is None:
-#        connection.close()
-#        return "Entry is not ready"
-#
-#    if old_answer is not None:
-#        connection.close()
-#        return "Answer already submitted"
-#
- #   duration = 10 if difficulty == "Easy" else 15
-#
-#    if time.time() - started_at >= duration:
-#
-#        cursor.execute("""
-#            UPDATE entries
-#            SET result = 'Timed Out'
-#            WHERE id = ? AND answer IS NULL
-#        """, (entry_id,))
-#
-#        connection.commit()
-#        connection.close()
-#
-#        return "Time expired"
-#
-#    if user_answer.strip().casefold() == correct_answer.strip().casefold():
-#        result = "Won"
-#    else:
-#        result = "Lost"
-#
-#    cursor.execute("""
-#        UPDATE entries
-#        SET answer = ?, result = ?
-#        WHERE id = ? AND answer IS NULL
-#    """, (user_answer, result, entry_id))
-#
- #   connection.commit()
-#
-#    if cursor.rowcount == 0:
-#        connection.close()
-#        return "Answer already submitted"
-#
-#    connection.close()
-#
-#    return result
-
-
-
-# Submit and check a participant's personal answer
-#def submit_answer(entry_id, user_answer):
-#
-#    connection = connect_db()
-#   cursor = connection.cursor()
-#
-#    cursor.execute("""
-#        SELECT
-#            difficulty,
-#            started_at,
-#            payment_status,
-#            answer,
-#            personal_answer
-#        FROM entries
-#        WHERE id = ?
-#   """, (entry_id,))
-#
-#    entry = cursor.fetchone()
-#
-#    if entry is None:
-#        connection.close()
-#        return "Invalid entry"
-#
-#    difficulty, started_at, payment_status, old_answer, correct_answer = entry
-#
-#    if payment_status != "Verified" or started_at is None or correct_answer is None:
-#        connection.close()
-#        return "Entry is not ready"
-#
-#    if old_answer is not None:
-#        connection.close()
-#        return "Answer already submitted"
-#
-#    duration = 10 if difficulty == "Easy" else 15
-#
-#    if time.time() - started_at >= duration:
-#
-#        cursor.execute("""
-#            UPDATE entries
-#            SET result = 'Timed Out'
-#            WHERE id = ? AND answer IS NULL
-#        """, (entry_id,))
-#
-#        connection.commit()
-#        connection.close()
-#
-#        return "Time expired"
-#
-#    if user_answer.strip().casefold() == correct_answer.strip().casefold():
-#        result = "Won"
-#    else:
-#        result = "Lost"
-#
-#    cursor.execute("""
-#        UPDATE entries
-#        SET answer = ?, result = ?
-#        WHERE id = ? AND answer IS NULL
-#    """, (user_answer.strip(), result, entry_id))
-#
-#    connection.commit()
-#
-#    if cursor.rowcount == 0:
-#        connection.close()
-#        return "Answer already submitted"
-#
-#    connection.close()
-#
-#    return result
 
 
 # Submit and check a participant's personal answer
@@ -958,29 +751,6 @@ def get_personal_question(entry_id):
         return None
 
     return question, difficulty
-
-
-
-# Get the current status of a participant's entry
-#def get_entry_status(entry_id):
-#
-#    connection = connect_db()
-#    cursor = connection.cursor()
-#
-#    cursor.execute("""
-#       SELECT payment_status, personal_question, answer, result
-#        FROM entries
-#        WHERE id = ?
-#    """, (entry_id,))
-#
-#    entry = cursor.fetchone()
-#    connection.close()
-#
-#    if entry is None:
-#        return None
-#
-#    return entry
-
 
 # Get the current status of a participant's entry
 def get_entry_status(entry_id):
