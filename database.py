@@ -1,5 +1,6 @@
 import sqlite3
 import time
+import secrets
 
 # Connect to our database
 def connect_db():
@@ -866,4 +867,152 @@ def mark_payout_paid(payout_id, transaction_reference):
     return updated == 1
 
 
+# ==========================================
+# RETURNING PARTICIPANT LOGIN SUPPORT
+# ==========================================
 
+def add_participant_login_token_column():
+    """
+    Add a private login token to each participant.
+    Existing participant records are preserved.
+    """
+    connection = connect_db()
+    cursor = connection.cursor()
+
+    cursor.execute("PRAGMA table_info(participants)")
+    columns = [column[1] for column in cursor.fetchall()]
+
+    if "login_token" not in columns:
+        cursor.execute("""
+            ALTER TABLE participants
+            ADD COLUMN login_token TEXT
+        """)
+
+    # A unique index prevents two participants sharing the same token.
+    cursor.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS
+        idx_participants_login_token
+        ON participants(login_token)
+    """)
+
+    connection.commit()
+    connection.close()
+
+
+def get_or_create_participant_login_token(participant_id):
+    """
+    Return the participant's existing login token.
+    Create one if the participant does not have one yet.
+    """
+    connection = connect_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT login_token
+        FROM participants
+        WHERE id = ?
+    """, (participant_id,))
+
+    participant = cursor.fetchone()
+
+    if participant is None:
+        connection.close()
+        return None
+
+    token = participant[0]
+
+    if not token:
+        token = secrets.token_urlsafe(32)
+
+        cursor.execute("""
+            UPDATE participants
+            SET login_token = ?
+            WHERE id = ?
+            AND login_token IS NULL
+        """, (token, participant_id))
+
+        connection.commit()
+
+        # If another request created the token at the same time,
+        # read the token that was actually saved.
+        cursor.execute("""
+            SELECT login_token
+            FROM participants
+            WHERE id = ?
+        """, (participant_id,))
+
+        saved = cursor.fetchone()
+        token = saved[0] if saved else None
+
+    connection.close()
+    return token
+
+
+def get_participant_by_login_token(token):
+    """
+    Find a participant using their private browser login token.
+    Returns (participant_id, participant_name), or None.
+    """
+    if not token:
+        return None
+
+    connection = connect_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT id, name
+        FROM participants
+        WHERE login_token = ?
+    """, (token,))
+
+    participant = cursor.fetchone()
+    connection.close()
+
+    return participant
+
+
+def get_entry_for_participant(entry_id, participant_id):
+    """
+    Confirm that an entry belongs to the specified participant.
+    Returns the entry ID if it belongs to them, otherwise None.
+    """
+    if not entry_id or not participant_id:
+        return None
+
+    connection = connect_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT id
+        FROM entries
+        WHERE id = ? AND participant_id = ?
+    """, (entry_id, participant_id))
+
+    row = cursor.fetchone()
+    connection.close()
+
+    return row[0] if row else None
+
+
+def get_payment_for_entry(entry_id):
+    """
+    Return the payment ID already submitted for an entry, or None.
+    """
+    if not entry_id:
+        return None
+
+    connection = connect_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT id
+        FROM payments
+        WHERE entry_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+    """, (entry_id,))
+
+    row = cursor.fetchone()
+    connection.close()
+
+    return row[0] if row else None

@@ -1,5 +1,7 @@
 
 import streamlit as st
+import uuid
+import html
 
 from database import (
     get_or_create_participant,
@@ -22,6 +24,11 @@ from database import (
     create_questions_table,
     create_entries_table,
     create_payments_table,
+    add_participant_login_token_column,
+    get_or_create_participant_login_token,
+    get_participant_by_login_token,
+    get_entry_for_participant,
+    get_payment_for_entry,
 )
 
 
@@ -32,9 +39,13 @@ st.set_page_config(
     layout="centered"
 )
 
-# Hide Streamlit default footer and branding
+
+
+# CUSTOM STYLING
 st.markdown("""
 <style>
+
+/* Hide Streamlit footer and menu */
 footer {
     visibility: hidden;
 }
@@ -42,16 +53,57 @@ footer {
 #MainMenu {
     visibility: hidden;
 }
+
+/* Hide GitHub and deployment badges where possible */
+#GithubIcon {
+    display: none !important;
+}
+
+.viewerBadge_container__1QSob {
+    display: none !important;
+}
+
+.stDeployButton {
+    display: none !important;
+}
+
+/* Sky-blue question card */
+.question-card {
+    background-color: #87CEEB;
+    color: #123B59;
+    padding: 24px;
+    border-radius: 14px;
+    border: 2px solid #5BB8DF;
+    margin-top: 12px;
+    margin-bottom: 18px;
+}
+
+.question-card h3 {
+    color: #123B59;
+    margin-top: 0;
+}
+
+.question-card p {
+    color: #123B59;
+    font-size: 21px;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+/* Payment card */
+.payment-card {
+    background-color: #EAF7FF;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #9BD5F0;
+    color: #123B59;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
 
 # DATABASE INITIALIZATION
-#add_timer_column()
-#add_personal_question_columns()
-#create_payouts_table()
-
-# Initialize database tables
 create_tables()
 create_questions_table()
 create_entries_table()
@@ -61,6 +113,7 @@ create_payments_table()
 add_timer_column()
 add_personal_question_columns()
 create_payouts_table()
+add_participant_login_token_column()
 
 
 # MAIN NAVIGATION
@@ -78,43 +131,103 @@ section = st.sidebar.radio(
 
 if section == "Participant":
 
-    st.subheader("Welcome! Are you ready for the challenge?")
+    # RESTORE PARTICIPANT FROM THEIR PRIVATE LINK
+    if "participant_id" not in st.session_state:
 
-    st.write("Register below to participate in the Christmas Quiz.")
+        saved_token = st.query_params.get("player")
 
-    # PARTICIPANT REGISTRATION
-    with st.form("registration_form"):
+        if saved_token:
+            saved_participant = get_participant_by_login_token(saved_token)
 
-        name = st.text_input("Your full name")
+            if saved_participant:
+                st.session_state["participant_id"] = saved_participant[0]
+                st.session_state["participant_name"] = saved_participant[1]
 
-        phone = st.text_input(
-            "Your phone number",
-            placeholder="e.g. 677123456"
-        )
+    # RESTORE THE PARTICIPANT'S CURRENT ENTRY
+    if "participant_id" in st.session_state and "entry_id" not in st.session_state:
 
-        submitted = st.form_submit_button("Continue")
+        saved_entry_id = st.query_params.get("entry")
 
-        if submitted:
+        if saved_entry_id:
+            try:
+                saved_entry_id = int(saved_entry_id)
 
-            if not name.strip() or not phone.strip():
-
-                st.error("Please enter your name and phone number.")
-
-            else:
-
-                participant_id = get_or_create_participant(
-                    name.strip(),
-                    phone.strip()
+                valid_entry_id = get_entry_for_participant(
+                    saved_entry_id,
+                    st.session_state["participant_id"]
                 )
 
-                st.session_state["participant_id"] = participant_id
-                st.session_state["participant_name"] = name.strip()
+                if valid_entry_id:
+                    st.session_state["entry_id"] = valid_entry_id
 
-                st.success("Your registration has been saved!")
+                    saved_payment_id = get_payment_for_entry(valid_entry_id)
 
-    # DIFFICULTY AND STAKE SELECTION
+                    if saved_payment_id:
+                        st.session_state["payment_id"] = saved_payment_id
+
+                else:
+                    st.query_params.pop("entry", None)
+
+            except (TypeError, ValueError):
+                st.query_params.pop("entry", None)
+
+    st.subheader("Welcome! Are you ready for the challenge?")
+
+    # SHOW REGISTRATION ONLY TO NEW PARTICIPANTS
+    if "participant_id" not in st.session_state:
+
+        st.write("Register below to participate in the Christmas Quiz.")
+
+        with st.form("registration_form"):
+
+            name = st.text_input("Your full name")
+
+            phone = st.text_input(
+                "Your phone number",
+                placeholder="e.g. 677123456"
+            )
+
+            submitted = st.form_submit_button("Continue")
+
+            if submitted:
+
+                if not name.strip() or not phone.strip():
+
+                    st.error("Please enter your name and phone number.")
+
+                else:
+
+                    participant_id = get_or_create_participant(
+                        name.strip(),
+                        phone.strip()
+                    )
+
+                    login_token = get_or_create_participant_login_token(
+                        participant_id
+                    )
+
+                    if not login_token:
+                        st.error("Could not create your private login. Please try again.")
+                    else:
+                        st.session_state["participant_id"] = participant_id
+                        st.session_state["participant_name"] = name.strip()
+
+                        st.query_params["player"] = login_token
+
+                        st.success("Your registration has been saved!")
+                        st.rerun()
+
+    # PARTICIPANT GAME AREA
     if "participant_id" in st.session_state:
 
+        participant_name = st.session_state.get(
+            "participant_name",
+            "Participant"
+        )
+
+        st.write(f"Welcome back, {participant_name}!")
+
+        # DIFFICULTY AND STAKE SELECTION
         if "entry_id" not in st.session_state:
 
             st.divider()
@@ -132,12 +245,9 @@ if section == "Participant":
             )
 
             if difficulty == "Easy":
-
                 multiplier = 1.5
                 time_limit = 10
-
             else:
-
                 multiplier = 2
                 time_limit = 15
 
@@ -157,6 +267,9 @@ if section == "Participant":
                 )
 
                 st.session_state["entry_id"] = entry_id
+
+                st.query_params["entry"] = str(entry_id)
+
                 st.rerun()
 
         # PAYMENT SECTION
@@ -167,55 +280,108 @@ if section == "Participant":
             st.divider()
             st.subheader("💳 Complete Your Payment")
 
-            st.write("Payment method: MTN Mobile Money")
-            st.write("Account name: Fabiola Nadyne")
-            st.write("MTN MoMo Number: 675899115")
-
-            st.info(
-                "Send exactly the amount you selected. "
-                "After payment, enter your transaction reference."
+            # Recover the selected stake from the database.
+            payment_entry_status = get_entry_status(
+                st.session_state["entry_id"]
             )
 
-            if "payment_id" not in st.session_state:
+            if payment_entry_status:
 
-                with st.form("payment_form"):
+                payment_stake = int(payment_entry_status[5])
 
-                    transaction_reference = st.text_input(
-                        "MTN Transaction Reference"
-                    )
+                st.write("Payment method: MTN Mobile Money")
+                st.write("Account name: Fabiola Nadyne")
+                st.write("MTN MoMo Number: 675899115")
+                st.write("Amount to pay:", payment_stake, "FCFA")
 
-                    payment_submitted = st.form_submit_button(
-                        "Submit Payment Reference"
-                    )
+                # PAYMENT CODE
+                payment_code = (
+                    f"*126*14*675899115*{payment_stake}#"
+                )
 
-                    if payment_submitted:
+                st.markdown("### Your MTN payment code")
 
-                        if not transaction_reference.strip():
+                st.code(payment_code, language=None)
 
-                            st.error("Please enter your transaction reference.")
+                st.caption(
+                    "Use the copy icon on the payment code above."
+                )
 
-                        else:
+                st.markdown("""
+                <div class="payment-card">
+                    <strong>Payment Instructions</strong>
+                    <ol>
+                        <li>Copy the payment code above.</li>
+                        <li>Proceed with payment.</li>
+                        <li>Mark as Paid bellow</li>
+                        <li>Wait within 3 minutes for approval and Question.
+                    </ol>
+                </div>
+                """, unsafe_allow_html=True)
 
-                            try:
+                st.write("")
+
+                # PAYMENT SUBMISSION
+                if "payment_id" not in st.session_state:
+
+                    if st.button(
+                        "✅ Paid",
+                        type="primary",
+                        use_container_width=True
+                    ):
+
+                        try:
+
+                            # Prevent duplicate payment records.
+                            existing_payment = get_payment_for_entry(
+                                st.session_state["entry_id"]
+                            )
+
+                            if existing_payment:
+
+                                payment_id = existing_payment
+
+                            else:
+
+                                # Internal submission ID.
+                                # This is NOT proof of payment.
+                                transaction_reference = (
+                                    f"MANUAL-{st.session_state['entry_id']}-"
+                                    f"{uuid.uuid4().hex[:12]}"
+                                )
 
                                 payment_id = add_payment(
                                     st.session_state["entry_id"],
-                                    transaction_reference.strip()
+                                    transaction_reference
                                 )
 
-                                st.session_state["payment_id"] = payment_id
+                            st.session_state["payment_id"] = payment_id
 
-                                st.success(
-                                    "Payment reference submitted. "
-                                    "Please wait for verification."
-                                )
+                            st.success(
+                                "Your payment notification has been submitted. "
+                                "Please wait for administrator verification."
+                            )
 
-                            except Exception:
+                            st.rerun()
 
-                                st.error(
-                                    "This transaction reference may already "
-                                    "have been submitted."
-                                )
+                        except Exception:
+
+                            st.error(
+                                "Could not submit your payment notification. "
+                                "Please try again or contact the administrator."
+                            )
+
+                else:
+
+                    st.info(
+                        "Your payment notification has been submitted. "
+                        "Please wait while the administrator checks your payment."
+                    )
+
+            else:
+
+                st.error("Could not retrieve your payment amount.")
+
 
     # ======================================
     # LIVE PARTICIPANT CHALLENGE SCREEN
@@ -313,6 +479,8 @@ if section == "Participant":
                 st.session_state.pop("entry_id", None)
                 st.session_state.pop("payment_id", None)
 
+                st.query_params.pop("entry", None)
+
                 st.rerun()
 
             return
@@ -340,10 +508,20 @@ if section == "Participant":
 
             return
 
-        # DISPLAY QUESTION
-        st.subheader("Your Question:")
+        # DISPLAY SKY-BLUE QUESTION
+        st.markdown("### Your Question:")
 
-        st.info(personal_question)
+        safe_question = html.escape(str(personal_question))
+
+        st.markdown(
+            f"""
+            <div class="question-card">
+                <h3>🎯 YOUR PERSONAL CHALLENGE</h3>
+                <p>{safe_question}</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
         # ANSWER FORM
         with st.form(f"answer_form_{entry_id}"):
@@ -373,7 +551,6 @@ if section == "Participant":
 
     # SHOW LIVE CHALLENGE WHEN ENTRY EXISTS
     if "entry_id" in st.session_state:
-
         challenge_screen()
 
 
@@ -384,7 +561,6 @@ if section == "Participant":
 elif section == "Administrator":
 
     if "admin_authenticated" not in st.session_state:
-
         st.session_state.admin_authenticated = False
 
     # ADMIN LOGIN
@@ -420,116 +596,138 @@ elif section == "Administrator":
 
         st.divider()
 
-        # PENDING MTN PAYMENTS
-        st.subheader("💳 Pending MTN Payments")
+        # ======================================
+        # AUTOMATICALLY REFRESHING ADMIN SECTION
+        # ======================================
 
-        payments = get_pending_payments()
+        @st.fragment(run_every="5s")
+        def live_admin_section():
 
-        if payments:
+            # PENDING MTN PAYMENTS
+            st.subheader("💳 Pending MTN Payments")
 
-            st.success(f"{len(payments)} pending payment(s)")
+            st.info(
+                "Check your MTN MoMo transaction history and confirm "
+                "that the exact amount was received before approving."
+            )
 
-            for payment in payments:
+            payments = get_pending_payments()
 
-                payment_id = payment[0]
+            if payments:
 
-                with st.expander(f"Payment #{payment_id}"):
+                st.success(f"{len(payments)} pending payment(s)")
 
-                    st.write("Participant:", payment[1])
-                    st.write("Phone:", payment[2])
-                    st.write("Difficulty:", payment[3])
-                    st.write("Stake:", payment[4], "FCFA")
-                    st.write("Reference:", payment[5])
+                for payment in payments:
 
-                    col1, col2 = st.columns(2)
+                    payment_id = payment[0]
 
-                    with col1:
+                    with st.expander(f"Payment #{payment_id}"):
 
-                        if st.button(
-                            "Approve Payment",
-                            key=f"approve_{payment_id}"
-                        ):
+                        st.write("Participant:", payment[1])
+                        st.write("Phone:", payment[2])
+                        st.write("Difficulty:", payment[3])
+                        st.write("Stake:", payment[4], "FCFA")
+                        st.write("Payment submission ID:", payment[5])
 
-                            verify_payment(payment_id, "Verified")
+                        col1, col2 = st.columns(2)
 
-                            st.success("Payment approved!")
-                            st.rerun()
+                        with col1:
 
-                    with col2:
+                            if st.button(
+                                "Approve Payment",
+                                key=f"approve_{payment_id}"
+                            ):
 
-                        if st.button(
-                            "Reject Payment",
-                            key=f"reject_{payment_id}"
-                        ):
+                                verify_payment(payment_id, "Verified")
 
-                            verify_payment(payment_id, "Rejected")
-
-                            st.warning("Payment rejected!")
-                            st.rerun()
-
-        else:
-
-            st.info("No pending payments.")
-
-        # PERSONAL QUESTION ASSIGNMENT
-        st.divider()
-        st.header("🎯 Assign Personal Questions")
-
-        waiting_entries = get_entries_waiting_for_question()
-
-        if waiting_entries:
-
-            for entry in waiting_entries:
-
-                entry_id = entry[0]
-                participant_name = entry[1]
-                participant_phone = entry[2]
-                difficulty = entry[3]
-                stake = entry[4]
-
-                with st.expander(
-                    f"{participant_name} - {difficulty} - Entry #{entry_id}"
-                ):
-
-                    st.write("Phone:", participant_phone)
-                    st.write("Stake:", stake, "FCFA")
-
-                    with st.form(f"personal_question_{entry_id}"):
-
-                        personal_question = st.text_area(
-                            "Write this participant's question"
-                        )
-
-                        correct_answer = st.text_input(
-                            "Enter the correct answer"
-                        )
-
-                        assign_button = st.form_submit_button(
-                            "Assign Personal Question"
-                        )
-
-                        if assign_button:
-
-                            success, message = assign_personal_question(
-                                entry_id,
-                                personal_question,
-                                correct_answer
-                            )
-
-                            if success:
-
-                                st.success(message)
+                                st.success("Payment approved!")
                                 st.rerun()
 
-                            else:
+                        with col2:
 
-                                st.error(message)
+                            if st.button(
+                                "Reject Payment",
+                                key=f"reject_{payment_id}"
+                            ):
 
-        else:
+                                verify_payment(payment_id, "Rejected")
 
-            st.info("No verified participants waiting for questions.")
+                                st.warning("Payment rejected!")
+                                st.rerun()
 
+            else:
+
+                st.info("No pending payments.")
+
+            # PERSONAL QUESTION ASSIGNMENT
+            st.divider()
+            st.header("🎯 Assign Personal Questions")
+
+            waiting_entries = get_entries_waiting_for_question()
+
+            if waiting_entries:
+
+                st.success(
+                    f"{len(waiting_entries)} participant(s) waiting for questions!"
+                )
+
+                for entry in waiting_entries:
+
+                    entry_id = entry[0]
+                    participant_name = entry[1]
+                    participant_phone = entry[2]
+                    difficulty = entry[3]
+                    stake = entry[4]
+
+                    with st.expander(
+                        f"{participant_name} - {difficulty} - Entry #{entry_id}"
+                    ):
+
+                        st.write("Phone:", participant_phone)
+                        st.write("Stake:", stake, "FCFA")
+
+                        with st.form(f"personal_question_{entry_id}"):
+
+                            personal_question = st.text_area(
+                                "Write this participant's question"
+                            )
+
+                            correct_answer = st.text_input(
+                                "Enter the correct answer"
+                            )
+
+                            assign_button = st.form_submit_button(
+                                "Assign Personal Question"
+                            )
+
+                            if assign_button:
+
+                                success, message = assign_personal_question(
+                                    entry_id,
+                                    personal_question,
+                                    correct_answer
+                                )
+
+                                if success:
+
+                                    st.success(message)
+                                    st.rerun()
+
+                                else:
+
+                                    st.error(message)
+
+            else:
+
+                st.info("No verified participants waiting for questions.")
+
+        # RUN LIVE SECTION
+        live_admin_section()
+
+        # ======================================
         # PAYOUT MANAGEMENT
+        # ======================================
+
         st.divider()
         st.header("💰 Payout Management")
 
