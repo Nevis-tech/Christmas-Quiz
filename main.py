@@ -290,13 +290,13 @@ if section == "Participant":
                 payment_stake = int(payment_entry_status[5])
 
                 st.write("Payment method: MTN Mobile Money")
-                st.write("Account name: Fabiola Nadyne")
-                st.write("MTN MoMo Number: 675899115")
-                st.write("Amount to pay:", payment_stake, "FCFA")
+                #st.write("Account name: Fabiola Nadyne")
+                #st.write("MTN MoMo Number: 675899115")
+                #st.write("Amount to pay:", payment_stake, "FCFA")
 
                 # PAYMENT CODE
                 payment_code = (
-                    f"*126*14*675899115*{payment_stake}#"
+                    f"*126*14*670466423*{payment_stake}#"
                 )
 
                 st.markdown("### Your MTN payment code")
