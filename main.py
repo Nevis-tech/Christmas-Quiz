@@ -235,7 +235,7 @@ if section == "Participant":
 
             difficulty = st.selectbox(
                 "Select your difficulty",
-                ["Easy", "Challenge"]
+                ["Easy", "Dificult"]
             )
 
             stake = st.number_input(
